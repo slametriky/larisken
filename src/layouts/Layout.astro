@@ -4,12 +4,47 @@ import '@/styles/global.css';
 export interface Props {
   title?: string;
   description?: string;
+  canonical?: string;
 }
 
 const {
   title = "Larisken.id - Solusi Praktis Jualan Online",
-  description = "Solusi praktis jualan online. Bikin web toko sendiri, order otomatis masuk ke aplikasi, hitung ongkir otomatis, tracing order, dan pembayaran langsung ke tokomu tanpa potongan komisi!"
+  description = "Solusi praktis jualan online. Bikin web toko sendiri, order otomatis masuk ke aplikasi, hitung ongkir otomatis, tracing order, dan pembayaran langsung ke tokomu tanpa potongan komisi!",
+  canonical,
 } = Astro.props;
+
+const siteUrl = Astro.site?.toString().replace(/\/$/, '') || 'https://larisken.id';
+const canonicalUrl = canonical || new URL(Astro.url.pathname, siteUrl).toString();
+
+const organizationSchema = {
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  name: "Larisken.id",
+  url: "https://larisken.id/",
+  logo: "https://larisken.id/favicon.png",
+  description,
+  contactPoint: {
+    "@type": "ContactPoint",
+    telephone: "+62-812-7315-0226",
+    contactType: "customer service",
+    availableLanguage: "Indonesian",
+  },
+};
+
+const softwareSchema = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "Larisken.id",
+  applicationCategory: "BusinessApplication",
+  operatingSystem: "Web, Android, iOS",
+  url: "https://larisken.id/",
+  description,
+  offers: {
+    "@type": "Offer",
+    price: "0",
+    priceCurrency: "IDR",
+  },
+};
 ---
 
 <!doctype html>
@@ -28,12 +63,17 @@ const {
     <title>{title}</title>
     <meta name="description" content={description} />
     <meta name="keywords" content="larisken, toko online umkm, jualan online, web toko sendiri, order otomatis aplikasi, hitung ongkir otomatis, food delivery umkm" />
-    
+    <meta name="robots" content="index, follow" />
+    <meta name="theme-color" content="#059669" />
+    <link rel="canonical" href={canonicalUrl} />
+
     <!-- OpenGraph / Facebook -->
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Larisken.id" />
+    <meta property="og:locale" content="id_ID" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta property="og:url" content="https://larisken.id/" />
+    <meta property="og:url" content={canonicalUrl} />
     <meta property="og:image" content="https://larisken.id/og-image.jpg" />
     <meta property="og:image:secure_url" content="https://larisken.id/og-image.jpg" />
     <meta property="og:image:type" content="image/jpeg" />
@@ -47,6 +87,10 @@ const {
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content="https://larisken.id/og-image.jpg" />
 
+    <!-- Structured Data (JSON-LD) -->
+    <script type="application/ld+json" set:html={JSON.stringify(organizationSchema)} />
+    <script type="application/ld+json" set:html={JSON.stringify(softwareSchema)} />
+
     <!-- Preconnect Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -56,4 +100,3 @@ const {
     <slot />
   </body>
 </html>
-
