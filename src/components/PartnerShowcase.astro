@@ -1,20 +1,19 @@
 ---
 import Card from '@/components/ui/Card.astro';
-import CardHeader from '@/components/ui/CardHeader.astro';
-import CardTitle from '@/components/ui/CardTitle.astro';
-import CardDescription from '@/components/ui/CardDescription.astro';
-import CardContent from '@/components/ui/CardContent.astro';
-import CardFooter from '@/components/ui/CardFooter.astro';
-import Badge from '@/components/ui/Badge.astro';
 import Button from '@/components/ui/Button.astro';
-import { ExternalLink, ArrowRight, Sparkles, MapPin, Tag } from '@lucide/astro';
-import { getFeaturedPartners } from '@/lib/partners';
+import { ExternalLink, ArrowRight, MapPin, Tag } from '@lucide/astro';
+import { getFeaturedPartners, SUPABASE_URL, SUPABASE_ANON_KEY } from '@/lib/partners';
 
 const partners = await getFeaturedPartners();
 ---
 
 {partners.length > 0 && (
-  <section id="mitra" class="py-16 md:py-24 border-t border-border/60 bg-muted/30">
+  <section
+    id="mitra"
+    class="py-16 md:py-24 border-t border-border/60 bg-muted/30"
+    data-supabase-url={SUPABASE_URL}
+    data-supabase-key={SUPABASE_ANON_KEY}
+  >
     <div class="container mx-auto max-w-6xl px-4 sm:px-6">
       
       <div class="text-center max-w-3xl mx-auto mb-14">
@@ -24,9 +23,9 @@ const partners = await getFeaturedPartners();
       </div>
 
       <!-- Partner Grid -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div id="partner-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
         {partners.map((partner) => {
-          const storeUrl = `https://${partner.slug}.larisken.id`;
+          const storeUrl = partner.custom_domain || `https://${partner.slug}.larisken.id`;
           const initial = partner.name?.charAt(0) || 'T';
           const isImageLogo = partner.logo && partner.logo.startsWith('http');
           
@@ -110,3 +109,92 @@ const partners = await getFeaturedPartners();
     </div>
   </section>
 )}
+
+<script>
+  // Live sync daftar mitra dari Supabase agar selalu sesuai data terbaru tanpa harus rebuild
+  async function syncFeaturedPartners() {
+    const section = document.getElementById('mitra');
+    const grid = document.getElementById('partner-grid');
+    if (!section || !grid) return;
+
+    const supabaseUrl = section.dataset.supabaseUrl;
+    const supabaseKey = section.dataset.supabaseKey;
+    if (!supabaseUrl || !supabaseKey) return;
+
+    try {
+      const url = `${supabaseUrl}/rest/v1/stores?select=id,name,slug,custom_domain,city,business_category,is_featured,settings(logo,tagline)&is_featured=eq.true&is_active=eq.true&order=created_at.desc`;
+      const res = await fetch(url, {
+        headers: {
+          apikey: supabaseKey,
+          Authorization: `Bearer ${supabaseKey}`,
+        },
+      });
+
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!Array.isArray(data) || data.length === 0) return;
+
+      const escapeHtml = (str: string) =>
+        str
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+
+      const cardsHtml = data
+        .map((item: any) => {
+          const setting = Array.isArray(item.settings) ? item.settings[0] : item.settings;
+          const name = escapeHtml(item.name || 'Mitra Larisken');
+          const slug = encodeURIComponent(item.slug || '');
+          const storeUrl = escapeHtml(item.custom_domain || `https://${slug}.larisken.id`);
+          const logo = setting?.logo || '';
+          const tagline = escapeHtml(setting?.tagline || 'Toko online resmi mitra Larisken.id');
+          const city = item.city ? escapeHtml(item.city) : '';
+          const category = item.business_category ? escapeHtml(item.business_category) : '';
+          const initial = escapeHtml((item.name || 'T').charAt(0));
+          const isImageLogo = logo.startsWith('http');
+
+          const logoHtml = isImageLogo
+            ? `<img src="${escapeHtml(logo)}" alt="${name}" class="size-full object-cover" loading="lazy" />`
+            : logo
+              ? `<span class="text-4xl">${escapeHtml(logo)}</span>`
+              : `<div class="size-full bg-primary/10 text-primary font-black text-3xl flex items-center justify-center">${initial}</div>`;
+
+          const cityBadge = city
+            ? `<span class="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-3 text-primary shrink-0"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg><span>${city}</span></span>`
+            : '';
+
+          const categoryBadge = category
+            ? `<span class="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-3 shrink-0"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/></svg><span>${category}</span></span>`
+            : '';
+
+          return `
+            <div class="rounded-xl border border-border bg-card text-card-foreground shadow flex flex-col justify-between hover:shadow-lg transition-all duration-200 group text-center p-6">
+              <div>
+                <div class="mx-auto mb-5 size-24 rounded-2xl bg-muted/60 border border-border/80 flex items-center justify-center overflow-hidden shadow-xs group-hover:scale-105 transition-transform">
+                  ${logoHtml}
+                </div>
+                <h3 class="text-lg font-bold text-foreground group-hover:text-primary transition-colors tracking-tight">${name}</h3>
+                <p class="text-xs text-muted-foreground line-clamp-2 min-h-[34px] mt-1.5 leading-relaxed">${tagline}</p>
+                <div class="mt-3 flex flex-wrap items-center justify-center gap-1.5">${cityBadge}${categoryBadge}</div>
+              </div>
+              <div class="mt-6 pt-4 border-t border-border/60">
+                <a href="${storeUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-primary/10 py-2.5 text-xs font-bold text-primary hover:bg-primary hover:text-primary-foreground transition-all duration-200 group/btn">
+                  <span>Kunjungi Web Toko</span>
+                  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-3.5 group-hover/btn:translate-x-0.5 transition-transform"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+                </a>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      grid.innerHTML = cardsHtml;
+    } catch {
+      // Tetap gunakan hasil render statis jika jaringan gagal
+    }
+  }
+
+  syncFeaturedPartners();
+</script>
